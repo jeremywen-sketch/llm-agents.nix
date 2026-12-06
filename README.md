@@ -401,13 +401,13 @@ Nix packages for AI coding agents and development tools. Automatically updated d
 
 </details>
 <details>
-<summary><strong>mirasim</strong> - The team workspace for coding agents</summary>
+<summary><strong>mira</strong> - Desktop agent workspace for coding agents and teams (formerly Mirasim)</summary>
 
 - **Source**: binary
 - **License**: unfree
-- **Homepage**: https://mirasim.ai
-- **Usage**: `nix run github:numtide/llm-agents.nix#mirasim -- --help`
-- **Nix**: [packages/mirasim/package.nix](packages/mirasim/package.nix)
+- **Homepage**: https://mira.pro
+- **Usage**: `nix run github:numtide/llm-agents.nix#mira -- --help`
+- **Nix**: [packages/mira/package.nix](packages/mira/package.nix)
 
 </details>
 <details>

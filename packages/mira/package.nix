@@ -1,0 +1,163 @@
+{
+  lib,
+  flake,
+  platformSource,
+  mkUpdater,
+  stdenvNoCC,
+  bintools,
+  formatelf,
+  makeWrapper,
+  makeDesktopItem,
+  copyDesktopItems,
+  coreutils,
+
+  alsa-lib,
+  at-spi2-core,
+  cairo,
+  cups,
+  dbus,
+  expat,
+  gcc-unwrapped,
+  glib,
+  gsettings-desktop-schemas,
+  gtk3,
+  libdrm,
+  libgbm,
+  libglvnd,
+  libsecret,
+  libX11,
+  libxcb,
+  libXcomposite,
+  libXdamage,
+  libXext,
+  libXfixes,
+  libXrandr,
+  libxkbcommon,
+  nspr,
+  nss,
+  pango,
+  systemdLibs,
+  xdg-utils,
+}:
+
+let
+  source = platformSource {
+    hashesFile = ./hashes.json;
+    platforms = {
+      x86_64-linux = "amd64";
+      aarch64-linux = "arm64";
+    };
+    urlTemplate = "https://cdn-assets.mirasim.ai/mirasim/releases/v{version}/Mira-{version}-linux-{platform}.deb";
+  };
+
+  desktopItem = makeDesktopItem {
+    name = "mirasim-desktop";
+    desktopName = "Mira";
+    genericName = "Agent Workspace";
+    comment = "Work with your team and AI agents in shared spaces";
+    exec = "mirasim-desktop %U";
+    icon = "mirasim-desktop";
+    categories = [ "Development" ];
+    mimeTypes = [ "x-scheme-handler/mirasim" ];
+    startupWMClass = "mirasim-desktop";
+  };
+in
+stdenvNoCC.mkDerivation {
+  pname = "mira";
+  inherit (source) version src;
+
+  nativeBuildInputs = [
+    formatelf
+    copyDesktopItems
+    makeWrapper
+  ];
+
+  buildInputs = [
+    alsa-lib
+    at-spi2-core
+    cairo
+    cups
+    dbus
+    expat
+    gcc-unwrapped.lib
+    glib
+    gsettings-desktop-schemas
+    gtk3
+    libdrm
+    libgbm
+    libX11
+    libxcb
+    libXcomposite
+    libXdamage
+    libXext
+    libXfixes
+    libXrandr
+    libxkbcommon
+    nspr
+    nss
+    pango
+    systemdLibs
+  ];
+
+  desktopItems = [ desktopItem ];
+
+  # Chromium loads its credential backend dynamically, outside DT_NEEDED.
+  runtimeDependencies = [ libsecret ];
+
+  # The bundled ANGLE libEGL.so dlopens the system libEGL.so.1. Patch every
+  # ELF's RUNPATH, including shared libraries, so native rendering can start.
+  appendRunpaths = [ "${lib.getLib libglvnd}/lib" ];
+
+  unpackPhase = ''
+    runHook preUnpack
+    ${lib.getExe' bintools "ar"} x $src
+    tar xf data.tar.xz
+    runHook postUnpack
+  '';
+
+  installPhase = ''
+    runHook preInstall
+
+    mkdir -p $out/lib $out/bin $out/share/icons
+    cp -a opt/Mira $out/lib/Mira
+    cp -a usr/share/icons/hicolor $out/share/icons/
+
+    makeWrapper "$out/lib/Mira/mirasim-desktop" "$out/bin/mirasim-desktop" \
+      --suffix PATH : "${
+        lib.makeBinPath [
+          coreutils
+          xdg-utils
+        ]
+      }" \
+      --prefix XDG_DATA_DIRS : "$GSETTINGS_SCHEMAS_PATH"
+
+    runHook postInstall
+  '';
+
+  passthru = {
+    category = "AI Coding Agents";
+
+    updater = mkUpdater (
+      source.updater
+      // {
+        versionSource = {
+          type = "json";
+          url = "https://cdn-assets.mirasim.ai/mirasim/releases/latest.json";
+          # The top-level version also includes builds outside the stable channel.
+          pointer = "/stable/linux/version";
+        };
+      }
+    );
+  };
+
+  meta = with lib; {
+    description = "Desktop agent workspace for coding agents and teams (formerly Mirasim)";
+    homepage = "https://mira.pro";
+    changelog = "https://mira.pro/changelog";
+    license = flake.lib.licenses.unfree;
+    sourceProvenance = with sourceTypes; [ binaryNativeCode ];
+    maintainers = with flake.lib.maintainers; [ bet4it ];
+    mainProgram = "mirasim-desktop";
+    platforms = source.platforms;
+  };
+}
